@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import '../models/book.dart';
 import '../models/api_config.dart';
+import '../services/api_sender_service.dart';
 import '../services/book_fetch_service.dart';
 import '../theme/app_theme.dart';
 import 'api_settings_screen.dart';
@@ -1184,6 +1185,55 @@ class _BookPreviewBottomSheetState extends State<_BookPreviewBottomSheet> {
   }
 
   Future<void> _fetchBookData() async {
+    // 1. Cek database lokal 24 Library terlebih dahulu
+    if (widget.apiConfig != null && widget.apiConfig!.isConfigured) {
+      final localBook = await ApiSenderService().checkExistingBook(
+        widget.isbn,
+        widget.apiConfig!,
+      );
+      if (localBook != null && mounted) {
+        final year = (localBook['publication_year'] as num?)?.toInt();
+        final pages = (localBook['jumlah_halaman'] as num?)?.toInt();
+        final catId = (localBook['category_id'] as num?)?.toInt() ??
+            widget.apiConfig!.defaultCategoryId;
+        final sinopsis = localBook['sinopsis']?.toString() ?? '';
+        final coverUrl = localBook['cover_url']?.toString();
+
+        final book = Book(
+          id: DateTime.now().millisecondsSinceEpoch.toString(),
+          isbn: localBook['isbn']?.toString() ?? widget.isbn,
+          title: localBook['title']?.toString() ?? '',
+          author: localBook['author']?.toString() ?? '',
+          authors: localBook['author'] != null &&
+                  localBook['author'].toString().isNotEmpty
+              ? [localBook['author'].toString()]
+              : const [],
+          publisher: localBook['publisher']?.toString() ?? '',
+          publishedDate: year?.toString() ?? '',
+          publicationYear: year,
+          categoryId: catId,
+          stock: widget.apiConfig!.defaultStock,
+          coverImage: coverUrl,
+          thumbnailUrl: coverUrl,
+          description: sinopsis,
+          sinopsis: sinopsis,
+          pageCount: pages,
+          scannedAt: DateTime.now(),
+          syncStatus: 'pending',
+        );
+
+        setState(() {
+          _isLoading = false;
+          _fetchResult = BookFetchResult(
+            book: book,
+            source: '24 Library (Server Lokal)',
+          );
+        });
+        return;
+      }
+    }
+
+    // 2. Fallback ke 7 API online
     final result = await widget.fetchService.fetchBookByIsbn(
       widget.isbn,
       googleApiKey: widget.apiConfig?.googleBooksApiKey,

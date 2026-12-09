@@ -134,10 +134,118 @@ class BookFetchService {
       }
     } catch (_) {}
 
+    // 4. Internet Archive API fallback
+    try {
+      final archiveResult = await _fetchFromInternetArchive(isbn);
+      if (archiveResult != null) {
+        return BookFetchResult(book: archiveResult, source: 'Internet Archive');
+      }
+    } catch (_) {}
+
+    // 5. CrossRef API fallback (Buku akademik, teks pelajaran, & referensi)
+    try {
+      final crossrefResult = await _fetchFromCrossRef(isbn);
+      if (crossrefResult != null) {
+        return BookFetchResult(book: crossrefResult, source: 'CrossRef');
+      }
+    } catch (_) {}
+
+    // 6. OpenAlex API fallback
+    try {
+      final openAlexResult = await _fetchFromOpenAlex(isbn);
+      if (openAlexResult != null) {
+        return BookFetchResult(book: openAlexResult, source: 'OpenAlex');
+      }
+    } catch (_) {}
+
+    // 7. BookBrainz API fallback
+    try {
+      final bbResult = await _fetchFromBookBrainz(isbn);
+      if (bbResult != null) {
+        return BookFetchResult(book: bbResult, source: 'BookBrainz');
+      }
+    } catch (_) {}
+
     return BookFetchResult(
-      error: 'Data buku tidak ditemukan online untuk ISBN $isbn. Silakan masukkan data manual.',
+      error: 'Data buku tidak ditemukan online untuk ISBN $isbn. Silakan masukkan data manual atau cari via judul.',
       source: 'Not Found',
     );
+  }
+
+  /// Searches books by title via Google Books API for manual fallback
+  Future<List<Book>> searchBooksByTitle(
+    String query, {
+    String? googleApiKey,
+  }) async {
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) return [];
+
+    try {
+      final keyParam = (googleApiKey != null && googleApiKey.trim().isNotEmpty)
+          ? '&key=${googleApiKey.trim()}'
+          : '';
+      final encoded = Uri.encodeQueryComponent(trimmed);
+      final uri = Uri.parse(
+        'https://www.googleapis.com/books/v1/volumes?q=intitle:$encoded&maxResults=8$keyParam',
+      );
+      final response = await _client
+          .get(uri, headers: {'User-Agent': _defaultUserAgent})
+          .timeout(const Duration(seconds: 10));
+
+      if (response.statusCode != 200) return [];
+      final data = json.decode(response.body) as Map<String, dynamic>;
+      final items = (data['items'] as List<dynamic>?) ?? [];
+
+      final results = <Book>[];
+      for (final item in items) {
+        final vol = (item as Map<String, dynamic>)['volumeInfo']
+            as Map<String, dynamic>?;
+        if (vol == null) continue;
+
+        final title = vol['title']?.toString().trim() ?? '';
+        if (title.isEmpty) continue;
+
+        final authorsList = (vol['authors'] as List<dynamic>?)
+                ?.map((e) => e.toString())
+                .toList() ??
+            <String>[];
+        final images = vol['imageLinks'] as Map<String, dynamic>?;
+        var thumb = images?['thumbnail']?.toString() ??
+            images?['smallThumbnail']?.toString();
+        if (thumb != null && thumb.startsWith('http://')) {
+          thumb = thumb.replaceFirst('http://', 'https://');
+        }
+        final pubDate = vol['publishedDate']?.toString() ?? '';
+        final parsedYear = int.tryParse(
+          RegExp(r'\b(19\d\d|20\d\d)\b').firstMatch(pubDate)?.group(1) ?? '',
+        );
+        final desc = vol['description']?.toString() ?? '';
+
+        results.add(Book(
+          id: DateTime.now().millisecondsSinceEpoch.toString(),
+          isbn: '',
+          title: title,
+          subtitle: vol['subtitle']?.toString() ?? '',
+          author: authorsList.isNotEmpty ? authorsList.first : '',
+          authors: authorsList,
+          publisher: vol['publisher']?.toString() ?? '',
+          publishedDate: pubDate,
+          publicationYear: parsedYear,
+          pageCount: vol['pageCount'] is int
+              ? vol['pageCount'] as int
+              : int.tryParse(vol['pageCount']?.toString() ?? ''),
+          coverImage: thumb,
+          thumbnailUrl: thumb,
+          description: desc,
+          sinopsis: desc,
+          scannedAt: DateTime.now(),
+          syncStatus: 'pending',
+        ));
+      }
+      return results;
+    } catch (_) {
+      return [];
+    }
   }
 
   /// Fetches from Indonesia OneSearch (onesearch.id) - The comprehensive national catalog
@@ -510,5 +618,223 @@ class BookFetchService {
     } catch (_) {
       return null;
     }
+  }
+
+  /// Fetches from Internet Archive Advanced Search API
+  Future<Book?> _fetchFromInternetArchive(String isbn) async {
+    final uri = Uri.parse(
+      'https://archive.org/advancedsearch.php?q=isbn:$isbn&fl[]=identifier,title,creator,publisher,year,description&rows=1&output=json',
+    );
+    final response = await _client
+        .get(uri, headers: {'User-Agent': _defaultUserAgent})
+        .timeout(const Duration(seconds: 8));
+
+    if (response.statusCode != 200) return null;
+    final data = json.decode(response.body) as Map<String, dynamic>;
+    final docs = (data['response']?['docs'] as List<dynamic>?) ?? [];
+    if (docs.isEmpty) return null;
+
+    final doc = docs.first as Map<String, dynamic>;
+    final title = doc['title']?.toString().trim() ?? '';
+    if (title.isEmpty) return null;
+
+    final rawCreator = doc['creator'];
+    final authors = rawCreator is List
+        ? rawCreator.map((e) => formatAuthorName(e.toString())).toList()
+        : (rawCreator != null && rawCreator.toString().trim().isNotEmpty
+            ? [formatAuthorName(rawCreator.toString())]
+            : <String>[]);
+
+    final rawPub = doc['publisher'];
+    final publisher = rawPub is List
+        ? (rawPub.isNotEmpty ? rawPub.first.toString().trim() : '')
+        : (rawPub?.toString().trim() ?? '');
+
+    final rawYear = doc['year']?.toString() ?? '';
+    final parsedYear = int.tryParse(rawYear);
+
+    final rawDesc = doc['description'];
+    final desc = rawDesc is List
+        ? rawDesc.join('\n').trim()
+        : (rawDesc?.toString().trim() ?? '');
+
+    final identifier = doc['identifier']?.toString().trim();
+    final cover = identifier != null && identifier.isNotEmpty
+        ? 'https://archive.org/services/img/$identifier'
+        : null;
+
+    return Book(
+      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      isbn: isbn,
+      isbn10: isbn.length == 10 ? isbn : isbn13ToIsbn10(isbn),
+      isbn13: isbn.length == 13 ? isbn : null,
+      title: title,
+      author: authors.isNotEmpty ? authors.first : '',
+      authors: authors,
+      publisher: publisher,
+      publishedDate: rawYear,
+      publicationYear: parsedYear,
+      categoryId: 1,
+      stock: 5,
+      coverImage: cover,
+      description: desc,
+      sinopsis: desc,
+      thumbnailUrl: cover,
+      scannedAt: DateTime.now(),
+      syncStatus: 'pending',
+    );
+  }
+
+  /// Fetches from CrossRef API (academic & textbook metadata)
+  Future<Book?> _fetchFromCrossRef(String isbn) async {
+    final uri = Uri.parse(
+      'https://api.crossref.org/works?filter=isbn:$isbn&rows=1',
+    );
+    final response = await _client
+        .get(uri, headers: {'User-Agent': '24LibraryScanner/1.0'})
+        .timeout(const Duration(seconds: 8));
+
+    if (response.statusCode != 200) return null;
+    final data = json.decode(response.body) as Map<String, dynamic>;
+    final items = (data['message']?['items'] as List<dynamic>?) ?? [];
+    if (items.isEmpty) return null;
+
+    final item = items.first as Map<String, dynamic>;
+    final titles = (item['title'] as List<dynamic>?) ?? [];
+    final title = titles.isNotEmpty ? titles.first.toString().trim() : '';
+    if (title.isEmpty) return null;
+
+    final rawAuthors = (item['author'] as List<dynamic>?) ?? [];
+    final authors = rawAuthors
+        .map((a) {
+          if (a is Map) {
+            final given = a['given']?.toString() ?? '';
+            final family = a['family']?.toString() ?? '';
+            return '$given $family'.trim();
+          }
+          return a.toString();
+        })
+        .where((s) => s.isNotEmpty)
+        .toList();
+
+    final publisher = item['publisher']?.toString().trim() ?? '';
+    final dateParts = item['published']?['date-parts'] as List<dynamic>?;
+    final parsedYear = (dateParts != null &&
+            dateParts.isNotEmpty &&
+            dateParts.first is List &&
+            (dateParts.first as List).isNotEmpty)
+        ? int.tryParse((dateParts.first as List).first.toString())
+        : null;
+
+    final rawAbstract = item['abstract']?.toString() ?? '';
+    final cleanAbstract =
+        rawAbstract.replaceAll(RegExp(r'<[^>]*>'), '').trim();
+
+    return Book(
+      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      isbn: isbn,
+      isbn10: isbn.length == 10 ? isbn : isbn13ToIsbn10(isbn),
+      isbn13: isbn.length == 13 ? isbn : null,
+      title: title,
+      author: authors.isNotEmpty ? authors.first : '',
+      authors: authors,
+      publisher: publisher,
+      publishedDate: parsedYear?.toString() ?? '',
+      publicationYear: parsedYear,
+      categoryId: 1,
+      stock: 5,
+      description: cleanAbstract,
+      sinopsis: cleanAbstract,
+      scannedAt: DateTime.now(),
+      syncStatus: 'pending',
+    );
+  }
+
+  /// Fetches from OpenAlex API
+  Future<Book?> _fetchFromOpenAlex(String isbn) async {
+    final uri = Uri.parse(
+      'https://api.openalex.org/works?search=$isbn&per-page=1',
+    );
+    final response = await _client
+        .get(uri, headers: {'User-Agent': '24LibraryScanner/1.0'})
+        .timeout(const Duration(seconds: 8));
+
+    if (response.statusCode != 200) return null;
+    final data = json.decode(response.body) as Map<String, dynamic>;
+    final results = (data['results'] as List<dynamic>?) ?? [];
+    if (results.isEmpty) return null;
+
+    final work = results.first as Map<String, dynamic>;
+    final title = work['title']?.toString().trim() ?? '';
+    if (title.isEmpty) return null;
+
+    final authorships = (work['authorships'] as List<dynamic>?) ?? [];
+    final authors = authorships
+        .map((a) => a['author']?['display_name']?.toString().trim() ?? '')
+        .where((s) => s.isNotEmpty)
+        .toList();
+
+    final parsedYear = work['publication_year'] is int
+        ? work['publication_year'] as int
+        : int.tryParse(work['publication_year']?.toString() ?? '');
+    final publisher = work['primary_location']?['source']?['display_name']
+            ?.toString()
+            .trim() ??
+        '';
+
+    return Book(
+      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      isbn: isbn,
+      isbn10: isbn.length == 10 ? isbn : isbn13ToIsbn10(isbn),
+      isbn13: isbn.length == 13 ? isbn : null,
+      title: title,
+      author: authors.isNotEmpty ? authors.first : '',
+      authors: authors,
+      publisher: publisher,
+      publishedDate: parsedYear?.toString() ?? '',
+      publicationYear: parsedYear,
+      categoryId: 1,
+      stock: 5,
+      scannedAt: DateTime.now(),
+      syncStatus: 'pending',
+    );
+  }
+
+  /// Fetches from BookBrainz open encyclopedia API
+  Future<Book?> _fetchFromBookBrainz(String isbn) async {
+    final uri = Uri.parse(
+      'https://bookbrainz.org/ws/2/edition/?isbn=$isbn&fmt=json',
+    );
+    final response = await _client
+        .get(uri, headers: {'User-Agent': '24LibraryScanner/1.0'})
+        .timeout(const Duration(seconds: 8));
+
+    if (response.statusCode != 200) return null;
+    final data = json.decode(response.body) as Map<String, dynamic>;
+    final title = data['defaultAlias']?['name']?.toString().trim() ?? '';
+    if (title.isEmpty) return null;
+
+    final releaseDate = data['releaseDate']?.toString() ?? '';
+    final parsedYear = int.tryParse(
+      RegExp(r'\b(19\d\d|20\d\d)\b').firstMatch(releaseDate)?.group(1) ?? '',
+    );
+    final pages = data['pages'] is int
+        ? data['pages'] as int
+        : int.tryParse(data['pages']?.toString() ?? '');
+
+    return Book(
+      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      isbn: isbn,
+      isbn10: isbn.length == 10 ? isbn : isbn13ToIsbn10(isbn),
+      isbn13: isbn.length == 13 ? isbn : null,
+      title: title,
+      publishedDate: releaseDate,
+      publicationYear: parsedYear,
+      pageCount: pages,
+      categoryId: 1,
+      stock: 5,
+      scannedAt: DateTime.now(),
+      syncStatus: 'pending',
+    );
   }
 }

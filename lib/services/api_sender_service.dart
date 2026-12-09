@@ -35,6 +35,44 @@ class ApiSenderService {
     return bookMap;
   }
 
+  /// Checks if an ISBN already exists on the 24 Library server before sending.
+  /// Returns the existing book map if found, or null if not found / unreachable.
+  Future<Map<String, dynamic>?> checkExistingBook(
+    String isbn,
+    ApiConfig config,
+  ) async {
+    if (!config.isConfigured) return null;
+
+    final rawUrl = config.endpointUrl.trim();
+    if (!rawUrl.endsWith('/isbn-scan')) return null;
+
+    final cleanIsbn = isbn.replaceAll(RegExp(r'[^0-9Xx]'), '').trim();
+    if (cleanIsbn.isEmpty) return null;
+
+    final checkUrl =
+        '${rawUrl.substring(0, rawUrl.length - '/isbn-scan'.length)}/check-isbn/$cleanIsbn';
+    final uri = Uri.tryParse(checkUrl);
+    if (uri == null || !uri.hasScheme) return null;
+
+    try {
+      final response = await _client
+          .get(uri, headers: config.getResolvedHeaders())
+          .timeout(const Duration(seconds: 4));
+
+      if (response.statusCode == 200) {
+        final decoded = json.decode(response.body);
+        if (decoded is Map<String, dynamic> &&
+            decoded['exists'] == true &&
+            decoded['book'] is Map<String, dynamic>) {
+          return decoded['book'] as Map<String, dynamic>;
+        }
+      }
+    } catch (_) {
+      // Abaikan jika gagal cek (misal offline), biar tetap ditangani oleh sendBook
+    }
+    return null;
+  }
+
   /// Sends a reviewed book to the user's configured API endpoint
   Future<ApiSendResult> sendBook(Book book, ApiConfig config) async {
     final sentAt = DateTime.now();

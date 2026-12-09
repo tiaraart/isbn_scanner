@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/api_config.dart';
 import '../models/book.dart';
 import '../services/api_sender_service.dart';
+import '../services/book_fetch_service.dart';
 import '../services/history_service.dart';
 import '../theme/app_theme.dart';
 import 'api_settings_screen.dart';
@@ -186,6 +187,278 @@ class _BookReviewScreenState extends State<BookReviewScreen> {
     setState(() => _isSending = true);
 
     final currentBook = _collectEditedBook(syncStatus: 'pending');
+
+    // Cek apakah buku dengan ISBN ini sudah ada di server
+    final existingBook = await _apiSenderService.checkExistingBook(
+      currentBook.isbn,
+      _apiConfig,
+    );
+
+    if (existingBook != null && mounted) {
+      setState(() => _isSending = false);
+      final existingTitle =
+          (existingBook['title'] as String?) ?? currentBook.title;
+      final existingTotal = (existingBook['total_stock'] as num?)?.toInt() ?? 0;
+      final existingAvailable =
+          (existingBook['available_stock'] as num?)?.toInt() ?? 0;
+      final newTotal = existingTotal + currentBook.stock;
+
+      final confirmAddStock = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+          contentPadding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+          actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+          title: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFEF3C7),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.library_add_check_rounded,
+                  color: Color(0xFFD97706),
+                  size: 22,
+                ),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Buku Sudah Terdaftar',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF0F172A),
+                      ),
+                    ),
+                    SizedBox(height: 2),
+                    Text(
+                      'Konfirmasi penambahan stok katalog',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w500,
+                        color: Color(0xFF64748B),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Book summary card
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      existingTitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF0F172A),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFE2E8F0),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            'ISBN: ${currentBook.isbn}',
+                            style: const TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFF334155),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          'Tersedia: $existingAvailable eks',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: Color(0xFF64748B),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+
+              // Visual Stock Calculation Row
+              Row(
+                children: [
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF1F5F9),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Column(
+                        children: [
+                          const Text(
+                            'Stok Lama',
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              color: Color(0xFF64748B),
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '$existingTotal',
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF334155),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 6),
+                    child: Icon(
+                      Icons.add_circle_outline,
+                      size: 18,
+                      color: Color(0xFF1A4F8B),
+                    ),
+                  ),
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFEFF6FF),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: const Color(0xFFBFDBFE)),
+                      ),
+                      child: Column(
+                        children: [
+                          const Text(
+                            'Tambah',
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              color: Color(0xFF1A4F8B),
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '+${currentBook.stock}',
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF1A4F8B),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 6),
+                    child: Icon(
+                      Icons.arrow_forward_rounded,
+                      size: 18,
+                      color: Color(0xFF059669),
+                    ),
+                  ),
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFECFDF5),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: const Color(0xFFA7F3D0)),
+                      ),
+                      child: Column(
+                        children: [
+                          const Text(
+                            'Total Baru',
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              color: Color(0xFF047857),
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '$newTotal',
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF059669),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              const Text(
+                'Yakin ingin menambahkan stok buku ini ke server 24 Library?',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Color(0xFF475569),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Batal'),
+            ),
+            FilledButton.icon(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFF1A4F8B),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              icon: const Icon(Icons.check_rounded, size: 18),
+              label: const Text('Ya, Tambah Stok'),
+            ),
+          ],
+        ),
+      );
+
+      if (confirmAddStock != true || !mounted) return;
+      setState(() => _isSending = true);
+    }
+
     final result = await _apiSenderService.sendBook(currentBook, _apiConfig);
 
     final finalBook = currentBook.copyWith(
@@ -200,6 +473,219 @@ class _BookReviewScreenState extends State<BookReviewScreen> {
       _showSuccessDialog(finalBook, result);
     } else {
       _showErrorDialog(finalBook, result);
+    }
+  }
+
+  Future<void> _openTitleSearchSheet() async {
+    final searchController = TextEditingController(
+      text: _titleController.text.trim(),
+    );
+    final fetchService = BookFetchService();
+
+    final picked = await showModalBottomSheet<Book>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) {
+        List<Book> results = [];
+        bool searching = false;
+        bool hasSearched = false;
+
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            Future<void> doSearch() async {
+              final q = searchController.text.trim();
+              if (q.isEmpty) return;
+              setSheetState(() {
+                searching = true;
+                hasSearched = true;
+              });
+              final list = await fetchService.searchBooksByTitle(
+                q,
+                googleApiKey: _apiConfig.googleBooksApiKey,
+              );
+              if (ctx.mounted) {
+                setSheetState(() {
+                  results = list;
+                  searching = false;
+                });
+              }
+            }
+
+            return Padding(
+              padding: EdgeInsets.only(
+                left: 16,
+                right: 16,
+                top: 14,
+                bottom: MediaQuery.of(ctx).viewInsets.bottom + 16,
+              ),
+              child: SizedBox(
+                height: MediaQuery.of(ctx).size.height * 0.72,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFD1D5DB),
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Cari Metadata via Judul Buku',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF0F172A),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Isi otomatis judul, penulis, penerbit, sinopsis & cover. ISBN hasil scan tetap dipertahankan.',
+                      style: TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: searchController,
+                            autofocus: true,
+                            textInputAction: TextInputAction.search,
+                            onSubmitted: (_) => doSearch(),
+                            decoration: InputDecoration(
+                              hintText: 'Contoh: Matematika Kelas XI Erlangga',
+                              prefixIcon: const Icon(Icons.search),
+                              isDense: true,
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        FilledButton(
+                          onPressed: searching ? null : doSearch,
+                          style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xFF1A4F8B),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 14,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          child: const Text('Cari'),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Expanded(
+                      child: searching
+                          ? const Center(child: CircularProgressIndicator())
+                          : results.isEmpty
+                              ? Center(
+                                  child: Text(
+                                    hasSearched
+                                        ? 'Tidak ditemukan hasil untuk judul tersebut.'
+                                        : 'Ketik judul buku lalu tekan Cari.',
+                                    style: const TextStyle(
+                                      fontSize: 12.5,
+                                      color: Color(0xFF64748B),
+                                    ),
+                                  ),
+                                )
+                              : ListView.separated(
+                                  itemCount: results.length,
+                                  separatorBuilder: (_, _) =>
+                                      const Divider(height: 12),
+                                  itemBuilder: (_, i) {
+                                    final item = results[i];
+                                    return ListTile(
+                                      contentPadding: EdgeInsets.zero,
+                                      leading: item.thumbnailUrl != null
+                                          ? ClipRRect(
+                                              borderRadius:
+                                                  BorderRadius.circular(6),
+                                              child: Image.network(
+                                                item.thumbnailUrl!,
+                                                width: 40,
+                                                height: 56,
+                                                fit: BoxFit.cover,
+                                                errorBuilder: (_, _, _) =>
+                                                    const Icon(Icons.menu_book),
+                                              ),
+                                            )
+                                          : const Icon(
+                                              Icons.menu_book,
+                                              size: 36,
+                                              color: Color(0xFF1A4F8B),
+                                            ),
+                                      title: Text(
+                                        item.title,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 13.5,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                      subtitle: Text(
+                                        '${item.author.isNotEmpty ? item.author : 'Penulis -'} • ${item.publisher.isNotEmpty ? item.publisher : '-'} (${item.publicationYear ?? '-'})',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(fontSize: 11.5),
+                                      ),
+                                      trailing: const Icon(
+                                        Icons.chevron_right_rounded,
+                                      ),
+                                      onTap: () => Navigator.of(ctx).pop(item),
+                                    );
+                                  },
+                                ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+
+    if (picked != null && mounted) {
+      setState(() {
+        _titleController.text = picked.subtitle.isNotEmpty
+            ? '${picked.title}: ${picked.subtitle}'
+            : picked.title;
+        _authorController.text = picked.author;
+        _publisherController.text = picked.publisher;
+        if (picked.publicationYear != null) {
+          _yearController.text = picked.publicationYear.toString();
+        }
+        if (picked.pageCount != null) {
+          _pageCountController.text = picked.pageCount.toString();
+        }
+        if (picked.sinopsis.isNotEmpty) {
+          _sinopsisController.text = picked.sinopsis;
+        }
+        if (picked.coverImage != null && picked.coverImage!.isNotEmpty) {
+          _coverImageController.text = picked.coverImage!;
+        }
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Metadata buku berhasil diisi dari pencarian judul.'),
+        ),
+      );
     }
   }
 
@@ -559,13 +1045,29 @@ class _BookReviewScreenState extends State<BookReviewScreen> {
                   ),
 
                   const SizedBox(height: 18),
-                  const Text(
-                    'Informasi Buku',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.textPrimary,
-                    ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'Informasi Buku',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      TextButton.icon(
+                        onPressed: _openTitleSearchSheet,
+                        icon: const Icon(Icons.search_rounded, size: 16),
+                        label: const Text(
+                          'Cari via Judul',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 10),
 
@@ -681,7 +1183,7 @@ class _BookReviewScreenState extends State<BookReviewScreen> {
                         child: TextFormField(
                           controller: _categoryIdController,
                           decoration: const InputDecoration(
-                            labelText: 'ID Kategori *',
+                            labelText: 'ID Kategori / Golongan *',
                             prefixIcon: Icon(Icons.category),
                           ),
                           keyboardType: TextInputType.number,

@@ -461,7 +461,7 @@ class _ApiSettingsScreenState extends State<ApiSettingsScreen> {
                   child: TextFormField(
                     controller: _categoryIdController,
                     decoration: const InputDecoration(
-                      labelText: 'ID Kategori',
+                      labelText: 'ID Kategori / Golongan',
                       prefixIcon: Icon(Icons.category),
                     ),
                     keyboardType: TextInputType.number,
