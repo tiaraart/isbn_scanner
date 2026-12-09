@@ -65,10 +65,19 @@ class _SplashScreenState extends State<SplashScreen>
     return Scaffold(
       backgroundColor: AppColors.surface,
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 28.0, vertical: 24.0),
-          child: Column(
-            children: [
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            return SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 28.0, vertical: 20.0),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: constraints.maxHeight - 40.0,
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Column(
+                      children: [
               // Top Brand Tagline
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -113,7 +122,7 @@ class _SplashScreenState extends State<SplashScreen>
                 ),
               ),
 
-              const Spacer(),
+              const SizedBox(height: 20),
 
               // Center Logo SMAN 24 Bandung & Scanner Emblem
               Center(
@@ -253,7 +262,7 @@ class _SplashScreenState extends State<SplashScreen>
                 ),
               ),
 
-              const Spacer(),
+              const SizedBox(height: 20),
 
               // Headline & Description
               const Text(
@@ -281,7 +290,7 @@ class _SplashScreenState extends State<SplashScreen>
                 ),
               ),
 
-              const SizedBox(height: 36),
+              const SizedBox(height: 24),
 
               // Animated Pill Progress Bar (Matching Mockup Loader)
               AnimatedBuilder(
@@ -344,8 +353,13 @@ class _SplashScreenState extends State<SplashScreen>
                 ),
               ),
               const SizedBox(height: 12),
-            ],
-          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
         ),
       ),
     );

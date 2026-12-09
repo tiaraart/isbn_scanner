@@ -1256,10 +1256,15 @@ class _BookPreviewBottomSheetState extends State<_BookPreviewBottomSheet> {
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
       child: SafeArea(
         top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.85,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
             // Top Grab Handle Pill
             Center(
               child: Container(
@@ -1585,6 +1590,8 @@ class _BookPreviewBottomSheetState extends State<_BookPreviewBottomSheet> {
               ),
             ],
           ],
+            ),
+          ),
         ),
       ),
     );
