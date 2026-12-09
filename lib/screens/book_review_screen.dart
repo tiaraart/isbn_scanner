@@ -665,7 +665,7 @@ class _BookReviewScreenState extends State<BookReviewScreen> {
                   const SizedBox(height: 20),
 
                   const Text(
-                    'Inventaris & Penempatan Rak',
+                    'Inventaris Buku',
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.bold,
@@ -690,18 +690,6 @@ class _BookReviewScreenState extends State<BookReviewScreen> {
                             if (int.tryParse(v.trim()) == null) return 'Angka';
                             return null;
                           },
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: TextFormField(
-                          controller: _rackLocationController,
-                          decoration: const InputDecoration(
-                            labelText: 'Lokasi Rak *',
-                            prefixIcon: Icon(Icons.shelves),
-                          ),
-                          validator: (v) =>
-                              v == null || v.trim().isEmpty ? 'Wajib' : null,
                         ),
                       ),
                       const SizedBox(width: 10),

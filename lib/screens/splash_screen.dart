@@ -83,7 +83,7 @@ class _SplashScreenState extends State<SplashScreen>
                   ),
                   const SizedBox(width: 8),
                   const Text(
-                    'PERPUS DUPAT',
+                    '24 LIBRARY',
                     style: TextStyle(
                       letterSpacing: 2.0,
                       fontWeight: FontWeight.w700,
@@ -271,7 +271,7 @@ class _SplashScreenState extends State<SplashScreen>
               const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 16.0),
                 child: Text(
-                  'Pindai barcode & ISBN buku secara instan, lengkapi metadata otomatis, dan sinkronkan langsung ke katalog web Perpus Dupat.',
+                  'Pindai barcode & ISBN buku secara instan, lengkapi metadata otomatis, dan sinkronkan langsung ke katalog web 24 Library.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 13,

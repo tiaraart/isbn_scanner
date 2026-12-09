@@ -470,16 +470,6 @@ class _ApiSettingsScreenState extends State<ApiSettingsScreen> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: TextFormField(
-                    controller: _rackLocationController,
-                    decoration: const InputDecoration(
-                      labelText: 'Lokasi Rak',
-                      prefixIcon: Icon(Icons.shelves),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: TextFormField(
                     controller: _stockController,
                     decoration: const InputDecoration(
                       labelText: 'Stok',

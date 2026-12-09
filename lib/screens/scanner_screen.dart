@@ -372,7 +372,7 @@ class _ScannerScreenState extends State<ScannerScreen>
           children: [
             Icon(Icons.local_library_rounded, color: AppColors.primary),
             SizedBox(width: 10),
-            Text('Perpus Dupat Scanner', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+            Text('24 Library Scanner', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
           ],
         ),
         content: Column(
@@ -380,7 +380,7 @@ class _ScannerScreenState extends State<ScannerScreen>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'Aplikasi pemindai barcode ISBN buku terintegrasi dengan Google Books, Perpustakaan Nasional RI, dan sistem Web Perpus Dupat.',
+              'Aplikasi pemindai barcode ISBN buku terintegrasi dengan Google Books, Perpustakaan Nasional RI, dan sistem Web 24 Library.',
               style: TextStyle(fontSize: 13, color: AppColors.textSecondary, height: 1.4),
             ),
             const SizedBox(height: 12),
@@ -784,7 +784,7 @@ class _ScannerScreenState extends State<ScannerScreen>
                                     SizedBox(width: 6),
                                     Flexible(
                                       child: Text(
-                                        'Perpus Dupat Scanner',
+                                        '24 Library Scanner',
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: TextStyle(
